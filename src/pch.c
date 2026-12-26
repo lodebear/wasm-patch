@@ -2318,6 +2318,11 @@ do_ed_script (char *input_name, struct outfile *output, FILE *ofp)
     FILE *tmpfp = NULL;
     int tmpfd = -1; /* placate gcc's -Wmaybe-uninitialized */
 
+#ifdef __wasi__	/* a guest cannot start ed; do not let --dry-run succeed */
+    if (! skip_rest_of_patch)
+      fatal ("ed scripts are not supported in this sandbox; use a unified diff (diff -u)");
+#endif
+
     if (! dry_run && ! skip_rest_of_patch)
       {
 	/* Write ed script to a temporary file.  This causes ed to abort on

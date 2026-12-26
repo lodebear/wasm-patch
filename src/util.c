@@ -1275,7 +1275,11 @@ systemic (char const *command)
   if (debug & 8)
     say ("+ %s\n", command);
   Fflush (stdout);
+#ifdef __wasi__	/* a guest cannot start a command */
+  fatal ("cannot start a child process in this sandbox: %s", command);
+#else
   return system (command);
+#endif
 }
 
 /* Replace '/' with '\0' in FILENAME if it marks a place that
