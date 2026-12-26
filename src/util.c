@@ -975,6 +975,9 @@ fatal (char const *format, ...)
   vfprintf (stderr, format, args);
   va_end (args);
   fputc ('\n', stderr);
+#ifdef __wasi__	/* see Fflush */
+  fflush (stdout);
+#endif
   fflush (stderr);
   fatal_exit ();
 }
@@ -1024,6 +1027,9 @@ pfatal (char const *format, ...)
   va_end (args);
   fprintf (stderr, " : %s\n",
 	   errnum == EILSEQ ? "Invalid byte sequence" : strerror (errnum));
+#ifdef __wasi__	/* see Fflush */
+  fflush (stdout);
+#endif
   fflush (stderr);
   fatal_exit ();
 }
@@ -1658,6 +1664,16 @@ Fclose (FILE *stream)
 void
 Fflush (FILE *stream)
 {
+#ifdef __wasi__
+  /* The sandbox stops patch as soon as the reader of its output is gone, as in
+     "patch ... | head", and then the temporary files stay.  Keep the messages
+     in the buffer until the work is done or an error message follows.  With
+     "-o -" the messages go to standard error.  */
+  if (stream == stdout && ! (outfile && strEQ (outfile, "-")))
+    return;
+  if (stream == stderr)
+    fflush (stdout);
+#endif
   if (fflush (stream) < 0)
     write_fatal ();
 }

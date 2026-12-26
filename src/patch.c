@@ -144,6 +144,9 @@ static struct outfile tmprej = { .temporary = true };
 static intmax_t maxfuzz = 2;
 
 static char serrbuf[BUFSIZ];
+#ifdef __wasi__	/* room for the messages that Fflush keeps */
+static char soutbuf[64 * 1024];
+#endif
 
 /* Apply a set of diffs as appropriate. */
 
@@ -165,6 +168,9 @@ main (int argc, char **argv)
 
     xstdopen ();
     setbuf(stderr, serrbuf);
+#ifdef __wasi__
+    setvbuf (stdout, soutbuf, _IOFBF, sizeof soutbuf);
+#endif
     atexit (close_stdout);
 
     strippath = -1;
@@ -360,6 +366,10 @@ main (int argc, char **argv)
 	}
       if (!outfile)
 	init_output (&outstate);
+#ifdef __wasi__	/* not used with -o; the sandbox can stop patch, see Fflush */
+      else
+	perfile_cleanup_remove ();
+#endif
       int ifd = -1;
 
       if (diff_type == ED_DIFF) {
