@@ -615,6 +615,10 @@ move_file (struct outfile *outfrom, struct stat const *fromst,
 	    outfrom->exists = nullptr;
 	  undefer_signals ();
 
+#ifdef __wasi__	/* st_ino can depend on the file name: use that of TO */
+	  if (stat_file (to, &to_st) == 0)
+	    fromst = &to_st;
+#endif
 	  insert_file_id (fromst, CREATED);
 	}
     }

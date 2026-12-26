@@ -696,7 +696,13 @@ main (int argc, char **argv)
 			if (olderrno && olderrno != ENOENT)
 			  write_fatal ();
 		        if (! olderrno && lookup_file_id (&oldst) == CREATED)
-			  append_to_file (tmprej.name, rej);
+			  {
+			    append_to_file (tmprej.name, rej);
+#ifdef __wasi__	/* st_ino can depend on the file size and time */
+			    if (stat_file (rej, &oldst) == 0)
+			      insert_file_id (&oldst, CREATED);
+#endif
+			  }
 			else
 			  move_file (&tmprej,
 				     &rejst, rej, S_IFREG | 0666, false);
