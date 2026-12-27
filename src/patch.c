@@ -144,6 +144,9 @@ static struct outfile tmprej = { .temporary = true };
 static intmax_t maxfuzz = 2;
 
 static char serrbuf[BUFSIZ];
+#ifdef __wasi__	/* room for the messages that Fflush keeps */
+static char soutbuf[64 * 1024];
+#endif
 
 /* Apply a set of diffs as appropriate. */
 
@@ -165,6 +168,9 @@ main (int argc, char **argv)
 
     xstdopen ();
     setbuf(stderr, serrbuf);
+#ifdef __wasi__
+    setvbuf (stdout, soutbuf, _IOFBF, sizeof soutbuf);
+#endif
     atexit (close_stdout);
 
     strippath = -1;
@@ -360,6 +366,10 @@ main (int argc, char **argv)
 	}
       if (!outfile)
 	init_output (&outstate);
+#ifdef __wasi__	/* not used with -o; the sandbox can stop patch, see Fflush */
+      else
+	perfile_cleanup_remove ();
+#endif
       int ifd = -1;
 
       if (diff_type == ED_DIFF) {
@@ -696,7 +706,13 @@ main (int argc, char **argv)
 			if (olderrno && olderrno != ENOENT)
 			  write_fatal ();
 		        if (! olderrno && lookup_file_id (&oldst) == CREATED)
-			  append_to_file (tmprej.name, rej);
+			  {
+			    append_to_file (tmprej.name, rej);
+#ifdef __wasi__	/* st_ino can depend on the file size and time */
+			    if (stat_file (rej, &oldst) == 0)
+			      insert_file_id (&oldst, CREATED);
+#endif
+			  }
 			else
 			  move_file (&tmprej,
 				     &rejst, rej, S_IFREG | 0666, false);

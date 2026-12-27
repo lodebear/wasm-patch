@@ -615,6 +615,10 @@ move_file (struct outfile *outfrom, struct stat const *fromst,
 	    outfrom->exists = nullptr;
 	  undefer_signals ();
 
+#ifdef __wasi__	/* st_ino can depend on the file name: use that of TO */
+	  if (stat_file (to, &to_st) == 0)
+	    fromst = &to_st;
+#endif
 	  insert_file_id (fromst, CREATED);
 	}
     }
@@ -971,6 +975,9 @@ fatal (char const *format, ...)
   vfprintf (stderr, format, args);
   va_end (args);
   fputc ('\n', stderr);
+#ifdef __wasi__	/* see Fflush */
+  fflush (stdout);
+#endif
   fflush (stderr);
   fatal_exit ();
 }
@@ -1020,6 +1027,9 @@ pfatal (char const *format, ...)
   va_end (args);
   fprintf (stderr, " : %s\n",
 	   errnum == EILSEQ ? "Invalid byte sequence" : strerror (errnum));
+#ifdef __wasi__	/* see Fflush */
+  fflush (stdout);
+#endif
   fflush (stderr);
   fatal_exit ();
 }
@@ -1271,7 +1281,11 @@ systemic (char const *command)
   if (debug & 8)
     say ("+ %s\n", command);
   Fflush (stdout);
+#ifdef __wasi__	/* a guest cannot start a command */
+  fatal ("cannot start a child process in this sandbox: %s", command);
+#else
   return system (command);
+#endif
 }
 
 /* Replace '/' with '\0' in FILENAME if it marks a place that
@@ -1650,6 +1664,16 @@ Fclose (FILE *stream)
 void
 Fflush (FILE *stream)
 {
+#ifdef __wasi__
+  /* The sandbox stops patch as soon as the reader of its output is gone, as in
+     "patch ... | head", and then the temporary files stay.  Keep the messages
+     in the buffer until the work is done or an error message follows.  With
+     "-o -" the messages go to standard error.  */
+  if (stream == stdout && ! (outfile && strEQ (outfile, "-")))
+    return;
+  if (stream == stderr)
+    fflush (stdout);
+#endif
   if (fflush (stream) < 0)
     write_fatal ();
 }
